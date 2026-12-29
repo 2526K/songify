@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BitChord" />
+  <meta name="theme-color" content="#0b0b0f" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <title>BitChord</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="ambient-bg" class="ambient-bg"></div>
+
+  <div class="app-shell">
+    <header class="top-header">
+      <div class="brand-row">
+        <div class="brand-title" id="view-title">Listen Now</div>
+        <button id="install-hint-btn" class="pill-btn" title="Add to iPhone Home Screen">iOS App</button>
+      </div>
+      <div id="search-bar-wrap" class="search-bar-wrap hidden">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+        </svg>
+        <input id="search-input" type="search" placeholder="Songs, artists, or lyrics..." autocomplete="off" enterkeyhint="search" />
+        <button id="clear-search-btn" class="clear-btn hidden" aria-label="Clear search">✕</button>
+      </div>
+    </header>
+
+    <main id="main-content" class="main-content">
+      <section id="view-home" class="view active">
+        <div class="section-header">
+          <h2>Trending &amp; Picks</h2>
+          <button id="refresh-home-btn" class="text-btn">Refresh</button>
+        </div>
+        <div id="home-list" class="track-list"></div>
+      </section>
+
+      <section id="view-search" class="view hidden">
+        <div id="search-status" class="empty-state">Search YouTube Music tracks above</div>
+        <div id="search-list" class="track-list"></div>
+      </section>
+
+      <section id="view-library" class="view hidden">
+        <div id="library-home">
+          <div class="section-header">
+            <h2>Playlists</h2>
+            <button id="new-playlist-btn" class="pill-btn">+ New Playlist</button>
+          </div>
+          <div id="playlists-grid" class="track-list"></div>
+        </div>
+
+        <div id="playlist-detail" class="hidden">
+          <div class="playlist-detail-header">
+            <button id="back-to-library-btn" class="text-btn">← Library</button>
+            <button id="play-playlist-btn" class="pill-btn">Play All</button>
+          </div>
+          <div class="section-header">
+            <h2 id="playlist-detail-title">Playlist</h2>
+            <span id="library-count" class="muted-count">0</span>
+          </div>
+          <div id="library-list" class="track-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mini Player -->
+    <div id="mini-player" class="mini-player hidden" role="button" tabindex="0">
+      <img id="mini-art" class="mini-art" src="/icon.svg" alt="" />
+      <div class="mini-meta">
+        <div id="mini-title" class="mini-title">Not Playing</div>
+        <div id="mini-artist" class="mini-artist">Tap a song to start</div>
+      </div>
+      <button id="mini-play-btn" class="icon-btn" aria-label="Play or Pause">
+        <svg id="mini-play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <button id="mini-next-btn" class="icon-btn" aria-label="Next track">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+      </button>
+      <div class="mini-progress-track"><div id="mini-progress-fill" class="mini-progress-fill"></div></div>
+    </div>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="tab-bar" aria-label="Main navigation">
+      <button class="tab-btn active" data-tab="home">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L3 10.5V21h6.5v-6h5v6H21V10.5L12 3z"/></svg>
+        <span>Listen Now</span>
+      </button>
+      <button class="tab-btn" data-tab="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span>Search</span>
+      </button>
+      <button class="tab-btn" data-tab="library">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        <span>Library</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Full-Screen Now Playing Sheet -->
+  <div id="player-sheet" class="player-sheet hidden" aria-hidden="true">
+    <div id="player-ambient" class="player-ambient"></div>
+    <div class="player-inner">
+      <div class="sheet-handle-row">
+        <button id="close-sheet-btn" class="sheet-grabber" aria-label="Close Now Playing"></button>
+      </div>
+
+      <div class="sheet-mode-tabs">
+        <button class="mode-pill active" data-mode="artwork">Player</button>
+        <button class="mode-pill" data-mode="lyrics">Lyrics</button>
+        <button class="mode-pill" data-mode="queue">Queue</button>
+      </div>
+
+      <!-- Mode: Artwork -->
+      <div id="mode-artwork" class="sheet-panel active">
+        <div class="artwork-stage">
+          <img id="player-art" class="player-art" src="/icon.svg" alt="Album Art" />
+        </div>
+      </div>
+
+      <!-- Mode: Lyrics -->
+      <div id="mode-lyrics" class="sheet-panel hidden">
+        <div id="lyrics-container" class="lyrics-container">
+          <div class="lyrics-placeholder">Loading lyrics...</div>
+        </div>
+      </div>
+
+      <!-- Mode: Queue -->
+      <div id="mode-queue" class="sheet-panel hidden">
+        <div id="queue-list" class="queue-list"></div>
+      </div>
+
+      <!-- Track Meta + Like + Add to Playlist -->
+      <div class="player-meta-row">
+        <div class="player-titles">
+          <div id="player-title" class="player-title">Not Playing</div>
+          <div id="player-artist" class="player-artist">—</div>
+        </div>
+        <button id="add-to-playlist-btn" class="icon-btn" aria-label="Add to playlist" title="Add to playlist">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </button>
+        <button id="like-btn" class="icon-btn like-btn" aria-label="Like song">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Scrubber -->
+      <div class="scrubber-wrap">
+        <input id="seek-slider" type="range" min="0" max="100" value="0" step="0.1" aria-label="Seek" />
+        <div class="time-row">
+          <span id="time-current">0:00</span>
+          <span id="time-total">0:00</span>
+        </div>
+      </div>
+
+      <!-- Transport Controls -->
+      <div class="transport-row">
+        <button id="shuffle-btn" class="icon-btn secondary-ctl" aria-label="Shuffle">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+        </button>
+        <button id="prev-btn" class="icon-btn transport-btn" aria-label="Previous">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button id="play-btn" class="play-circle-btn" aria-label="Play or Pause">
+          <svg id="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button id="next-btn" class="icon-btn transport-btn" aria-label="Next">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+        <button id="repeat-btn" class="icon-btn secondary-ctl" aria-label="Repeat">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Playlist Modal -->
+  <div id="create-playlist-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>New Playlist</h3>
+      <p>Enter a name for your playlist:</p>
+      <input id="new-playlist-name" class="modal-input" type="text" placeholder="e.g. Late Night Vibes" maxlength="40" autocomplete="off" />
+      <div class="modal-actions">
+        <button id="cancel-create-playlist" class="secondary-btn">Cancel</button>
+        <button id="confirm-create-playlist" class="primary-btn">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add to Playlist Modal -->
+  <div id="add-playlist-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Add to Playlist</h3>
+      <p id="add-playlist-track-name" class="muted-sub"></p>
+      <div id="add-playlist-options" class="playlist-options-list"></div>
+      <div class="modal-actions">
+        <button id="add-modal-new-playlist" class="secondary-btn">+ New Playlist</button>
+        <button id="close-add-playlist" class="primary-btn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS Install Hint Modal -->
+  <div id="install-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Add BitChord to iPhone Home Screen</h3>
+      <p>1. Open this URL in <strong>Safari</strong> on your iPhone.</p>
+      <p>2. Tap the <strong>Share</strong> button at the bottom.</p>
+      <p>3. Tap <strong>Add to Home Screen</strong> to launch BitChord like a native app.</p>
+      <button id="close-install-modal" class="primary-btn">Got it</button>
+    </div>
+  </div>
+
+  <audio id="audio-el" playsinline preload="auto"></audio>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
