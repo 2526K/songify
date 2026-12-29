@@ -26,15 +26,17 @@ const state = {
 let ytPlayer = null;
 let ytPollTimer = null;
 
-window.onYouTubeIframeAPIReady = () => {
+function initYtPlayer() {
+  if (ytPlayer || !window.YT?.Player) return;
   ytPlayer = new window.YT.Player('yt-fallback-host', {
-    height: '1',
-    width: '1',
+    height: '135',
+    width: '240',
     playerVars: {
       playsinline: 1,
       controls: 0,
       disablekb: 1,
-      rel: 0
+      rel: 0,
+      origin: window.location.origin
     },
     events: {
       onReady: () => {
@@ -43,7 +45,15 @@ window.onYouTubeIframeAPIReady = () => {
           const id = state.pendingYtTrackId;
           state.pendingYtTrackId = null;
           ytPlayer.loadVideoById(id);
+          const track = currentTrack();
+          if (track) els.miniArtist.textContent = 'Tap ▶ if paused';
         }
+      },
+      onError: (e) => {
+        if (!state.useIframeFallback) return;
+        stopYtPoll();
+        els.miniArtist.textContent = `Unavailable (${e.data}) — try next`;
+        els.playerArtist.textContent = `Unavailable (${e.data})`;
       },
       onStateChange: (e) => {
         const YTState = window.YT?.PlayerState;
@@ -61,6 +71,8 @@ window.onYouTubeIframeAPIReady = () => {
           els.playIcon.innerHTML = PLAY_SVG;
           els.playerArt.classList.add('paused');
           stopYtPoll();
+        } else if (e.data === YTState.CUED) {
+          els.miniArtist.textContent = 'Tap ▶ to play';
         } else if (e.data === YTState.ENDED) {
           stopYtPoll();
           playNext();
@@ -68,7 +80,16 @@ window.onYouTubeIframeAPIReady = () => {
       }
     }
   });
-};
+}
+
+window.onYouTubeIframeAPIReady = initYtPlayer;
+if (window.YT?.Player) {
+  initYtPlayer();
+} else {
+  const tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+}
 
 function startYtPoll() {
   stopYtPoll();
