@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bitchord-shell-v6';
+const CACHE_NAME = 'bitchord-shell-v7';
 const SHELL_ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

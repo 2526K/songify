@@ -51,36 +51,28 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
 });
 
+let homeCache = { tracks: null, expiresAt: 0 };
+
 app.get('/api/home', async (_req, res) => {
+  if (homeCache.tracks && homeCache.expiresAt > Date.now()) {
+    return res.json({ tracks: homeCache.tracks });
+  }
   try {
     const yt = await getYT();
     const songs = [];
-    try {
-      const explore = await yt.music.getExplore();
-      for (const section of explore.sections || []) {
-        for (const item of section.contents || []) {
-          const norm = normalizeMusicItem(item);
-          if (norm && !songs.some((s) => s.id === norm.id)) {
-            songs.push(norm);
-          }
-          if (songs.length >= 20) break;
-        }
-        if (songs.length >= 20) break;
+    const search = await yt.music.search('top hits music', { type: 'song' });
+    const items = search.songs?.contents || search.results || [];
+    for (const item of items) {
+      const norm = normalizeMusicItem(item);
+      if (norm && !songs.some((s) => s.id === norm.id)) {
+        songs.push(norm);
       }
-    } catch {
-      // Fallback to a popular music search if explore fails
+      if (songs.length >= 20) break;
     }
 
-    if (songs.length === 0) {
-      const search = await yt.music.search('top hits music', { type: 'song' });
-      const items = search.songs?.contents || search.results || [];
-      for (const item of items) {
-        const norm = normalizeMusicItem(item);
-        if (norm) songs.push(norm);
-        if (songs.length >= 20) break;
-      }
+    if (songs.length > 0) {
+      homeCache = { tracks: songs, expiresAt: Date.now() + 15 * 60 * 1000 };
     }
-
     res.json({ tracks: songs });
   } catch (err) {
     console.error('Home error:', err);

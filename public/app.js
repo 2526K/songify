@@ -1,8 +1,10 @@
 const audio = document.getElementById('audio-el');
 
+const isLocalHost = ['localhost', '127.0.0.1'].includes(location.hostname) || location.hostname.endsWith('.local');
+
 const state = {
   tab: 'home',
-  homeTracks: [],
+  homeTracks: JSON.parse(localStorage.getItem('bitchord_home_cache') || '[]'),
   searchTracks: [],
   liked: JSON.parse(localStorage.getItem('bitchord_liked') || '[]'),
   playlists: JSON.parse(localStorage.getItem('bitchord_playlists') || '[]'),
@@ -16,8 +18,9 @@ const state = {
   plainLyrics: null,
   activeLyricIdx: -1,
   isSeeking: false,
-  useIframeFallback: false,
-  ytReady: false
+  useIframeFallback: !isLocalHost || localStorage.getItem('bitchord_use_iframe') === '1',
+  ytReady: false,
+  pendingYtTrackId: null
 };
 
 let ytPlayer = null;
@@ -36,6 +39,11 @@ window.onYouTubeIframeAPIReady = () => {
     events: {
       onReady: () => {
         state.ytReady = true;
+        if (state.pendingYtTrackId) {
+          const id = state.pendingYtTrackId;
+          state.pendingYtTrackId = null;
+          ytPlayer.loadVideoById(id);
+        }
       },
       onStateChange: (e) => {
         const YTState = window.YT?.PlayerState;
@@ -476,9 +484,15 @@ async function playCurrentTrack() {
   refreshActiveTrackHighlights();
   updateMediaSession(track);
 
-  if (state.useIframeFallback && state.ytReady && ytPlayer) {
+  if (state.useIframeFallback) {
     audio.pause();
-    ytPlayer.loadVideoById(track.id);
+    audio.removeAttribute('src');
+    if (state.ytReady && ytPlayer) {
+      ytPlayer.loadVideoById(track.id);
+    } else {
+      state.pendingYtTrackId = track.id;
+      els.miniArtist.textContent = 'Starting player...';
+    }
     loadLyrics(track);
     return;
   }
@@ -661,18 +675,25 @@ function switchTab(tab) {
 }
 
 async function loadHome() {
-  els.homeList.innerHTML = '<div class="empty-state">Loading BitChord feed...</div>';
+  if (state.homeTracks.length > 0) {
+    renderTrackList(els.homeList, state.homeTracks);
+  } else {
+    els.homeList.innerHTML = '<div class="empty-state">Loading BitChord feed...</div>';
+  }
   try {
     const res = await fetch('/api/home');
     const data = await res.json();
-    state.homeTracks = data.tracks || [];
-    if (state.homeTracks.length === 0) {
-      els.homeList.innerHTML = '<div class="empty-state">No tracks returned. Try Search!</div>';
-    } else {
+    if (Array.isArray(data.tracks) && data.tracks.length > 0) {
+      state.homeTracks = data.tracks;
+      localStorage.setItem('bitchord_home_cache', JSON.stringify(data.tracks));
       renderTrackList(els.homeList, state.homeTracks);
+    } else if (state.homeTracks.length === 0) {
+      els.homeList.innerHTML = '<div class="empty-state">No tracks returned. Try Search!</div>';
     }
   } catch {
-    els.homeList.innerHTML = '<div class="empty-state">Failed to load feed. Check server connection.</div>';
+    if (state.homeTracks.length === 0) {
+      els.homeList.innerHTML = '<div class="empty-state">Failed to load feed. Check server connection.</div>';
+    }
   }
 }
 
@@ -869,12 +890,17 @@ audio.addEventListener('ended', playNext);
 
 audio.addEventListener('error', () => {
   const track = currentTrack();
-  if (!state.useIframeFallback && state.ytReady && ytPlayer && track) {
+  if (!state.useIframeFallback && track) {
     state.useIframeFallback = true;
+    localStorage.setItem('bitchord_use_iframe', '1');
     audio.removeAttribute('src');
     els.miniArtist.textContent = 'Tap ▶ if paused';
     els.playerArtist.textContent = `${track.artist}`;
-    ytPlayer.loadVideoById(track.id);
+    if (state.ytReady && ytPlayer) {
+      ytPlayer.loadVideoById(track.id);
+    } else {
+      state.pendingYtTrackId = track.id;
+    }
     return;
   }
   const code = audio.error?.code;
