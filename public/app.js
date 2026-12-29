@@ -15,8 +15,78 @@ const state = {
   lyrics: [], // [{ time, text }]
   plainLyrics: null,
   activeLyricIdx: -1,
-  isSeeking: false
+  isSeeking: false,
+  useIframeFallback: false,
+  ytReady: false
 };
+
+let ytPlayer = null;
+let ytPollTimer = null;
+
+window.onYouTubeIframeAPIReady = () => {
+  ytPlayer = new window.YT.Player('yt-fallback-host', {
+    height: '1',
+    width: '1',
+    playerVars: {
+      playsinline: 1,
+      controls: 0,
+      disablekb: 1,
+      rel: 0
+    },
+    events: {
+      onReady: () => {
+        state.ytReady = true;
+      },
+      onStateChange: (e) => {
+        const YTState = window.YT?.PlayerState;
+        if (!YTState || !state.useIframeFallback) return;
+        if (e.data === YTState.PLAYING) {
+          els.miniPlayIcon.innerHTML = PAUSE_SVG;
+          els.playIcon.innerHTML = PAUSE_SVG;
+          els.playerArt.classList.remove('paused');
+          const track = currentTrack();
+          if (track) els.playerArtist.textContent = track.artist;
+          if (track) els.miniArtist.textContent = track.artist;
+          startYtPoll();
+        } else if (e.data === YTState.PAUSED) {
+          els.miniPlayIcon.innerHTML = PLAY_SVG;
+          els.playIcon.innerHTML = PLAY_SVG;
+          els.playerArt.classList.add('paused');
+          stopYtPoll();
+        } else if (e.data === YTState.ENDED) {
+          stopYtPoll();
+          playNext();
+        }
+      }
+    }
+  });
+};
+
+function startYtPoll() {
+  stopYtPoll();
+  ytPollTimer = setInterval(() => {
+    if (!state.useIframeFallback || !ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
+    const cur = ytPlayer.getCurrentTime() || 0;
+    const dur = ytPlayer.getDuration() || 0;
+    if (dur > 0) {
+      const pct = (cur / dur) * 100;
+      els.miniProgressFill.style.width = `${pct}%`;
+      if (!state.isSeeking) {
+        els.seekSlider.value = String(pct);
+        els.timeCurrent.textContent = formatTime(cur);
+      }
+      els.timeTotal.textContent = formatTime(dur);
+    }
+    syncLyrics(cur);
+  }, 250);
+}
+
+function stopYtPoll() {
+  if (ytPollTimer) {
+    clearInterval(ytPollTimer);
+    ytPollTimer = null;
+  }
+}
 
 const els = {
   ambientBg: document.getElementById('ambient-bg'),
@@ -406,6 +476,13 @@ async function playCurrentTrack() {
   refreshActiveTrackHighlights();
   updateMediaSession(track);
 
+  if (state.useIframeFallback && state.ytReady && ytPlayer) {
+    audio.pause();
+    ytPlayer.loadVideoById(track.id);
+    loadLyrics(track);
+    return;
+  }
+
   const supportsHLS = Boolean(audio.canPlayType('application/vnd.apple.mpegurl'));
   audio.src = supportsHLS
     ? `/api/hls.m3u8?id=${encodeURIComponent(track.id)}`
@@ -655,6 +732,12 @@ els.clearSearchBtn.addEventListener('click', () => {
 
 function togglePlayPause(e) {
   if (e) e.stopPropagation();
+  if (state.useIframeFallback && ytPlayer && state.ytReady) {
+    const st = ytPlayer.getPlayerState?.();
+    if (st === window.YT?.PlayerState?.PLAYING) ytPlayer.pauseVideo();
+    else ytPlayer.playVideo();
+    return;
+  }
   if (audio.paused) audio.play().catch(() => {});
   else audio.pause();
 }
@@ -730,14 +813,18 @@ document.querySelectorAll('.mode-pill').forEach((pill) => {
 
 els.seekSlider.addEventListener('input', () => {
   state.isSeeking = true;
-  if (Number.isFinite(audio.duration)) {
-    const target = (Number(els.seekSlider.value) / 100) * audio.duration;
+  const dur = state.useIframeFallback && ytPlayer ? (ytPlayer.getDuration?.() || 0) : audio.duration;
+  if (Number.isFinite(dur) && dur > 0) {
+    const target = (Number(els.seekSlider.value) / 100) * dur;
     els.timeCurrent.textContent = formatTime(target);
   }
 });
 
 els.seekSlider.addEventListener('change', () => {
-  if (Number.isFinite(audio.duration)) {
+  if (state.useIframeFallback && ytPlayer && state.ytReady) {
+    const dur = ytPlayer.getDuration?.() || 0;
+    if (dur > 0) ytPlayer.seekTo((Number(els.seekSlider.value) / 100) * dur, true);
+  } else if (Number.isFinite(audio.duration)) {
     audio.currentTime = (Number(els.seekSlider.value) / 100) * audio.duration;
   }
   state.isSeeking = false;
@@ -773,6 +860,14 @@ audio.addEventListener('timeupdate', () => {
 audio.addEventListener('ended', playNext);
 
 audio.addEventListener('error', () => {
+  const track = currentTrack();
+  if (!state.useIframeFallback && state.ytReady && ytPlayer && track) {
+    state.useIframeFallback = true;
+    els.miniArtist.textContent = 'Switching to direct player...';
+    els.playerArtist.textContent = `${track.artist} • Direct player`;
+    ytPlayer.loadVideoById(track.id);
+    return;
+  }
   const code = audio.error?.code;
   const msg = audio.error?.message || `Audio error (${code || 'unknown'})`;
   console.error('Audio element error:', code, msg);
