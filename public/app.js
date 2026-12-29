@@ -490,6 +490,7 @@ async function playCurrentTrack() {
   try {
     await audio.play();
   } catch (err) {
+    if (state.useIframeFallback) return;
     console.warn('Playback blocked or interrupted:', err);
     els.miniArtist.textContent = `Tap Play (${err.name || 'blocked'})`;
     els.playerArtist.textContent = `${track.artist} • Tap Play`;
@@ -734,8 +735,15 @@ function togglePlayPause(e) {
   if (e) e.stopPropagation();
   if (state.useIframeFallback && ytPlayer && state.ytReady) {
     const st = ytPlayer.getPlayerState?.();
-    if (st === window.YT?.PlayerState?.PLAYING) ytPlayer.pauseVideo();
-    else ytPlayer.playVideo();
+    const YTState = window.YT?.PlayerState;
+    if (st === YTState?.PLAYING || st === YTState?.BUFFERING) {
+      ytPlayer.pauseVideo();
+    } else if (st === YTState?.PAUSED || st === YTState?.CUED) {
+      ytPlayer.playVideo();
+    } else {
+      const track = currentTrack();
+      if (track) ytPlayer.loadVideoById(track.id);
+    }
     return;
   }
   if (audio.paused) audio.play().catch(() => {});
@@ -863,8 +871,9 @@ audio.addEventListener('error', () => {
   const track = currentTrack();
   if (!state.useIframeFallback && state.ytReady && ytPlayer && track) {
     state.useIframeFallback = true;
-    els.miniArtist.textContent = 'Switching to direct player...';
-    els.playerArtist.textContent = `${track.artist} • Direct player`;
+    audio.removeAttribute('src');
+    els.miniArtist.textContent = 'Tap ▶ if paused';
+    els.playerArtist.textContent = `${track.artist}`;
     ytPlayer.loadVideoById(track.id);
     return;
   }
