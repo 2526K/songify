@@ -105,14 +105,18 @@
   <div id="player-sheet" class="player-sheet hidden" aria-hidden="true">
     <div id="player-ambient" class="player-ambient"></div>
     <div class="player-inner">
-      <div class="sheet-handle-row">
-        <button id="close-sheet-btn" class="sheet-grabber" aria-label="Close Now Playing"></button>
-      </div>
-
-      <div class="sheet-mode-tabs">
-        <button class="mode-pill active" data-mode="artwork">Player</button>
-        <button class="mode-pill" data-mode="lyrics">Lyrics</button>
-        <button class="mode-pill" data-mode="queue">Queue</button>
+      <div class="sheet-top-bar">
+        <button id="close-sheet-btn" class="sheet-close-btn" aria-label="Close Now Playing">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9l6 6 6-6"/>
+          </svg>
+        </button>
+        <div class="sheet-mode-tabs">
+          <button class="mode-pill active" data-mode="artwork">Player</button>
+          <button class="mode-pill" data-mode="lyrics">Lyrics</button>
+          <button class="mode-pill" data-mode="queue">Queue</button>
+        </div>
+        <div class="sheet-spacer"></div>
       </div>
 
       <!-- Mode: Artwork -->

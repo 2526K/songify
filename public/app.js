@@ -847,10 +847,28 @@ els.miniPlayer.addEventListener('click', () => {
   els.playerSheet.setAttribute('aria-hidden', 'false');
 });
 
-els.closeSheetBtn.addEventListener('click', () => {
+function closePlayerSheet() {
   els.playerSheet.classList.add('hidden');
   els.playerSheet.setAttribute('aria-hidden', 'true');
-});
+}
+
+els.closeSheetBtn.addEventListener('click', closePlayerSheet);
+
+// Swipe down on the player sheet to close (like Apple Music)
+let touchStartY = null;
+els.playerSheet.addEventListener('touchstart', (e) => {
+  if (e.target.closest('.lyrics-container, .queue-list, #seek-slider')) return;
+  touchStartY = e.touches[0]?.clientY ?? null;
+}, { passive: true });
+
+els.playerSheet.addEventListener('touchend', (e) => {
+  if (touchStartY === null) return;
+  const endY = e.changedTouches[0]?.clientY ?? touchStartY;
+  if (endY - touchStartY > 70) {
+    closePlayerSheet();
+  }
+  touchStartY = null;
+}, { passive: true });
 
 document.querySelectorAll('.mode-pill').forEach((pill) => {
   pill.addEventListener('click', () => {
